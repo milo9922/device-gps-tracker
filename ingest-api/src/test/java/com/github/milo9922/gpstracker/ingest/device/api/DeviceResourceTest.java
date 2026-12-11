@@ -116,6 +116,33 @@ class DeviceResourceTest {
     }
 
     @Test
+    void returnsRegisteredDeviceDetailsWithoutItsToken() {
+        Response registration = registerDevice("Device details");
+        String deviceId = registration.jsonPath().getString("deviceId");
+
+        Response details = given()
+                .when()
+                .get("/api/v1/devices/" + deviceId);
+
+        assertEquals(200, details.getStatusCode());
+        assertEquals(deviceId, details.jsonPath().getString("deviceId"));
+        assertEquals("Device details", details.jsonPath().getString("name"));
+        assertEquals("ANDROID", details.jsonPath().getString("platform"));
+        assertNotNull(details.jsonPath().getString("registeredAt"));
+        assertEquals(Set.of("deviceId", "name", "platform", "registeredAt"),
+                details.jsonPath().getMap("$").keySet());
+    }
+
+    @Test
+    void returnsNotFoundForUnknownDeviceId() {
+        given()
+                .when()
+                .get("/api/v1/devices/" + UUID.randomUUID())
+                .then()
+                .statusCode(404);
+    }
+
+    @Test
     void usesDefaultPageSizeWhenListingDevices() {
         for (int deviceNumber = 0; deviceNumber < 51; deviceNumber++) {
             registerDevice("Default page device " + deviceNumber);
@@ -219,13 +246,15 @@ class DeviceResourceTest {
                 .statusCode(400);
     }
 
-    private void registerDevice(String name) {
-        given()
+    private Response registerDevice(String name) {
+        return given()
                 .contentType("application/json")
                 .body("{\"name\":\"" + name + "\",\"platform\":\"ANDROID\"}")
                 .when()
                 .post("/api/v1/devices")
                 .then()
-                .statusCode(201);
+                .statusCode(201)
+                .extract()
+                .response();
     }
 }

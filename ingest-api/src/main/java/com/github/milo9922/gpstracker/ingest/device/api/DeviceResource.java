@@ -1,6 +1,7 @@
 package com.github.milo9922.gpstracker.ingest.device.api;
 
 import com.github.milo9922.gpstracker.ingest.device.application.ListDevicesUseCase;
+import com.github.milo9922.gpstracker.ingest.device.application.GetDeviceUseCase;
 import com.github.milo9922.gpstracker.ingest.device.application.RegisterDeviceUseCase;
 import com.github.milo9922.gpstracker.ingest.device.application.RegisteredDevice;
 import com.github.milo9922.gpstracker.ingest.device.domain.Device;
@@ -16,6 +17,7 @@ import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
@@ -36,10 +38,15 @@ public class DeviceResource {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final RegisterDeviceUseCase registerDeviceUseCase;
+    private final GetDeviceUseCase getDeviceUseCase;
     private final ListDevicesUseCase listDevicesUseCase;
 
-    public DeviceResource(RegisterDeviceUseCase registerDeviceUseCase, ListDevicesUseCase listDevicesUseCase) {
+    public DeviceResource(
+            RegisterDeviceUseCase registerDeviceUseCase,
+            GetDeviceUseCase getDeviceUseCase,
+            ListDevicesUseCase listDevicesUseCase) {
         this.registerDeviceUseCase = registerDeviceUseCase;
+        this.getDeviceUseCase = getDeviceUseCase;
         this.listDevicesUseCase = listDevicesUseCase;
     }
 
@@ -59,6 +66,16 @@ public class DeviceResource {
                 .toList();
         String nextCursor = hasNext ? encodeCursor(devices.getLast()) : "";
         return new DeviceListResponse(items, nextCursor, hasNext);
+    }
+
+    @GET
+    @Path("/{deviceId}")
+    @RunOnVirtualThread
+    public Response get(@PathParam("deviceId") UUID deviceId) {
+        return getDeviceUseCase.getDevice(deviceId)
+                .map(this::toDeviceSummary)
+                .map(deviceSummary -> Response.ok(deviceSummary).build())
+                .orElseGet(() -> Response.status(Response.Status.NOT_FOUND).build());
     }
 
     @POST

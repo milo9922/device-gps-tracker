@@ -8,6 +8,7 @@ import io.quarkus.panache.common.Page;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -19,6 +20,12 @@ public class PanacheDeviceRepository implements DeviceRepository, PanacheReposit
         DeviceEntity entity = mapper.toEntity(device);
         persist(entity);
         return mapper.toDomain(entity);
+    }
+
+    @Override
+    public Optional<Device> findByDeviceId(UUID deviceId) {
+        return findByIdOptional(deviceId)
+                .map(mapper::toDomain);
     }
 
     @Override

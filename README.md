@@ -20,7 +20,7 @@ Run tests with `./gradlew test` and build all projects with `./gradlew build`.
 
 Endpoint: `POST /api/v1/devices`
 
-Request example: `{"name":"Pixel 8","platform":"ANDROID"}`
+Request body example: `{"name":"Pixel 8","platform":"ANDROID"}`
 
 Response: `{"deviceId":"<uuid>","deviceToken":"<43 characters>","registeredAt":"<instant>"}`
 
@@ -28,8 +28,16 @@ The `deviceToken` is shown only once.
 
 ## Device listing
 
-Endpoint: `GET /api/v1/devices?size=50&cursor=<opaque-cursor>`
+Endpoint: `GET /api/v1/devices?size=<integer>&cursor=<opaque-cursor>`
 
 Cursor pagination is ordered by registration time and device ID. Omit the cursor to start listing. The default page size is 50 and the maximum is 100. An empty `nextCursor` means there are no more results.
 
-Response: `{"items":[{"deviceId":"<uuid>","name":"Pixel 8","platform":"ANDROID","registeredAt":"<instant>"}],"nextCursor":"<opaque-cursor>","hasNext":true}`
+Response: `{"items":[{"deviceId":"<uuid>","name":"<string>","platform":"<ANDROID|IOS>","registeredAt":"<instant>"}],"nextCursor":"<opaque-cursor>","hasNext":true}`
+
+## Device details
+
+Endpoint: `GET /api/v1/devices/{deviceId}`
+
+Response: `{"deviceId":"<uuid>","name":"<string>","platform":"<ANDROID|IOS>","registeredAt":"<instant>"}`
+
+Returns `404` when the device does not exist. Device tokens and token hashes are not included.

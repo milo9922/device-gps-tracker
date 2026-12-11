@@ -10,6 +10,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -41,6 +43,12 @@ class RegisterDeviceUseCaseTest {
         public Device save(Device device) {
             savedDevice = device;
             return device;
+        }
+
+        @Override
+        public Optional<Device> findByDeviceId(UUID deviceId) {
+            return Optional.ofNullable(savedDevice)
+                    .filter(device -> device.id().equals(deviceId));
         }
 
         @Override
