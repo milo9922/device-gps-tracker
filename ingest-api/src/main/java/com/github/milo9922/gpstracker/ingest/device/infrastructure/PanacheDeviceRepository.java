@@ -1,10 +1,13 @@
 package com.github.milo9922.gpstracker.ingest.device.infrastructure;
 
 import com.github.milo9922.gpstracker.ingest.device.domain.Device;
+import com.github.milo9922.gpstracker.ingest.device.domain.DeviceCursor;
 import com.github.milo9922.gpstracker.ingest.device.domain.DeviceRepository;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
+import io.quarkus.panache.common.Page;
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.util.List;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -16,5 +19,28 @@ public class PanacheDeviceRepository implements DeviceRepository, PanacheReposit
         DeviceEntity entity = mapper.toEntity(device);
         persist(entity);
         return mapper.toDomain(entity);
+    }
+
+    @Override
+    public List<Device> findFirst(int limit) {
+        return find("order by registeredAt desc, id desc")
+                .page(Page.of(0, limit))
+                .list()
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<Device> findAfter(DeviceCursor cursor, int limit) {
+        return find(
+                        "(registeredAt < ?1) or (registeredAt = ?1 and id < ?2) order by registeredAt desc, id desc",
+                        cursor.registeredAt(),
+                        cursor.deviceId())
+                .page(Page.of(0, limit))
+                .list()
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
     }
 }

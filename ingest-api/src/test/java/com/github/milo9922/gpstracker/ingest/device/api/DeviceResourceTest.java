@@ -7,12 +7,16 @@ import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
 class DeviceResourceTest {
@@ -79,11 +83,11 @@ class DeviceResourceTest {
 
     @Test
     void returnsDifferentIdsAndTokensForTwoRegistrations() {
-        io.restassured.response.Response first = given()
+        Response first = given()
                 .contentType("application/json")
                 .body("{\"name\":\"First\",\"platform\":\"ANDROID\"}")
                 .post("/api/v1/devices");
-        io.restassured.response.Response second = given()
+        Response second = given()
                 .contentType("application/json")
                 .body("{\"name\":\"Second\",\"platform\":\"IOS\"}")
                 .post("/api/v1/devices");
@@ -98,7 +102,7 @@ class DeviceResourceTest {
 
     @Test
     void storesHashInsteadOfReturnedToken() {
-        io.restassured.response.Response response = given()
+        Response response = given()
                 .contentType("application/json")
                 .body("{\"name\":\"Pixel 8\",\"platform\":\"ANDROID\"}")
                 .post("/api/v1/devices");
@@ -109,5 +113,119 @@ class DeviceResourceTest {
 
         assertNotNull(entity);
         assertNotEquals(returnedToken, entity.getTokenHash());
+    }
+
+    @Test
+    void usesDefaultPageSizeWhenListingDevices() {
+        for (int deviceNumber = 0; deviceNumber < 51; deviceNumber++) {
+            registerDevice("Default page device " + deviceNumber);
+        }
+
+        given()
+                .when()
+                .get("/api/v1/devices")
+                .then()
+                .statusCode(200)
+                .body("items.size()", org.hamcrest.Matchers.is(50))
+                .body("hasNext", org.hamcrest.Matchers.is(true));
+    }
+
+    @Test
+    void returnsCursorWhenMoreDevicesExist() {
+        registerDevice("First page item");
+        registerDevice("Second page item");
+
+        Response response = given()
+                .queryParam("size", 1)
+                .when()
+                .get("/api/v1/devices");
+
+        assertEquals(1, response.jsonPath().getList("items").size());
+        assertTrue(response.jsonPath().getBoolean("hasNext"));
+        assertNotNull(response.jsonPath().getString("nextCursor"));
+        assertNotEquals("", response.jsonPath().getString("nextCursor"));
+    }
+
+    @Test
+    void continuesListingAfterCursorWithoutRepeatingDevices() {
+        registerDevice("Cursor first device");
+        registerDevice("Cursor second device");
+
+        Response firstPage = given()
+                .queryParam("size", 1)
+                .when()
+                .get("/api/v1/devices");
+        String firstDeviceId = firstPage.jsonPath().getString("items[0].deviceId");
+        String nextCursor = firstPage.jsonPath().getString("nextCursor");
+        registerDevice("Device registered between cursor pages");
+        Response secondPage = given()
+                .queryParam("size", 1)
+                .queryParam("cursor", nextCursor)
+                .when()
+                .get("/api/v1/devices");
+
+        String secondDeviceId = secondPage.jsonPath().getString("items[0].deviceId");
+
+        assertNotEquals(firstDeviceId, secondDeviceId);
+    }
+
+    @Test
+    void returnsEmptyCursorWhenNoMoreDevicesExist() {
+        registerDevice("Last cursor device");
+
+        Response response = given()
+                .queryParam("size", 100)
+                .when()
+                .get("/api/v1/devices");
+
+        assertFalse(response.jsonPath().getBoolean("hasNext"));
+        assertEquals("", response.jsonPath().getString("nextCursor"));
+    }
+
+    @Test
+    void exposesOnlyDeviceSummaryFieldsInList() {
+        registerDevice("Listed device");
+
+        Map<String, Object> item = given()
+                .queryParam("size", 1)
+                .when()
+                .get("/api/v1/devices")
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .getMap("items[0]");
+
+        assertEquals(Set.of("deviceId", "name", "platform", "registeredAt"), item.keySet());
+    }
+
+    @Test
+    void rejectsMalformedCursor() {
+        given()
+                .queryParam("cursor", "not-a-valid-cursor")
+                .when()
+                .get("/api/v1/devices")
+                .then()
+                .statusCode(400);
+    }
+
+    @Test
+    void rejectsPageSizeAboveOneHundred() {
+        given()
+                .queryParam("size", 101)
+                .when()
+                .get("/api/v1/devices")
+                .then()
+                .statusCode(400);
+    }
+
+    private void registerDevice(String name) {
+        given()
+                .contentType("application/json")
+                .body("{\"name\":\"" + name + "\",\"platform\":\"ANDROID\"}")
+                .when()
+                .post("/api/v1/devices")
+                .then()
+                .statusCode(201);
     }
 }
