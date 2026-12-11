@@ -15,3 +15,13 @@ Run the applications in separate terminals:
 The ingest API listens on port 8080 and the writer service listens on port 8081.
 
 Run tests with `./gradlew test` and build all projects with `./gradlew build`.
+
+## Device registration
+
+Endpoint: `POST /api/v1/devices`
+
+Request example: `{"name":"Pixel 8","platform":"ANDROID"}`
+
+Response: `{"deviceId":"<uuid>","deviceToken":"<43 characters>","registeredAt":"<instant>"}`
+
+The `deviceToken` is shown only once.
