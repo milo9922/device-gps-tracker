@@ -6,6 +6,7 @@ import com.github.milo9922.gpstracker.ingest.device.domain.DeviceRepository;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import io.quarkus.panache.common.Page;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +26,14 @@ public class PanacheDeviceRepository implements DeviceRepository, PanacheReposit
     @Override
     public Optional<Device> findByDeviceId(UUID deviceId) {
         return findByIdOptional(deviceId)
+                .map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional
+    public Optional<Device> findByTokenHash(String tokenHash) {
+        return find("tokenHash", tokenHash)
+                .firstResultOptional()
                 .map(mapper::toDomain);
     }
 

@@ -12,6 +12,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -45,7 +47,9 @@ class DeviceResourceTest {
                 .when()
                 .post("/api/v1/devices")
                 .then()
-                .statusCode(400);
+                .statusCode(400)
+                .body("code", equalTo("VALIDATION_FAILED"))
+                .body("details.field", hasItem("name"));
     }
 
     @Test
@@ -119,8 +123,10 @@ class DeviceResourceTest {
     void returnsRegisteredDeviceDetailsWithoutItsToken() {
         Response registration = registerDevice("Device details");
         String deviceId = registration.jsonPath().getString("deviceId");
+        String deviceToken = registration.jsonPath().getString("deviceToken");
 
         Response details = given()
+                .header("Authorization", "Bearer " + deviceToken)
                 .when()
                 .get("/api/v1/devices/" + deviceId);
 
@@ -135,7 +141,12 @@ class DeviceResourceTest {
 
     @Test
     void returnsNotFoundForUnknownDeviceId() {
+        String deviceToken = registerDevice("Unknown device lookup")
+                .jsonPath()
+                .getString("deviceToken");
+
         given()
+                .header("Authorization", "Bearer " + deviceToken)
                 .when()
                 .get("/api/v1/devices/" + UUID.randomUUID())
                 .then()
@@ -144,11 +155,13 @@ class DeviceResourceTest {
 
     @Test
     void usesDefaultPageSizeWhenListingDevices() {
-        for (int deviceNumber = 0; deviceNumber < 51; deviceNumber++) {
+        Response firstRegistration = registerDevice("Default page device 0");
+        for (int deviceNumber = 1; deviceNumber < 51; deviceNumber++) {
             registerDevice("Default page device " + deviceNumber);
         }
 
         given()
+                .header("Authorization", bearerToken(firstRegistration))
                 .when()
                 .get("/api/v1/devices")
                 .then()
@@ -159,10 +172,11 @@ class DeviceResourceTest {
 
     @Test
     void returnsCursorWhenMoreDevicesExist() {
-        registerDevice("First page item");
+        Response firstRegistration = registerDevice("First page item");
         registerDevice("Second page item");
 
         Response response = given()
+                .header("Authorization", bearerToken(firstRegistration))
                 .queryParam("size", 1)
                 .when()
                 .get("/api/v1/devices");
@@ -175,10 +189,11 @@ class DeviceResourceTest {
 
     @Test
     void continuesListingAfterCursorWithoutRepeatingDevices() {
-        registerDevice("Cursor first device");
+        Response firstRegistration = registerDevice("Cursor first device");
         registerDevice("Cursor second device");
 
         Response firstPage = given()
+                .header("Authorization", bearerToken(firstRegistration))
                 .queryParam("size", 1)
                 .when()
                 .get("/api/v1/devices");
@@ -186,6 +201,7 @@ class DeviceResourceTest {
         String nextCursor = firstPage.jsonPath().getString("nextCursor");
         registerDevice("Device registered between cursor pages");
         Response secondPage = given()
+                .header("Authorization", bearerToken(firstRegistration))
                 .queryParam("size", 1)
                 .queryParam("cursor", nextCursor)
                 .when()
@@ -198,9 +214,10 @@ class DeviceResourceTest {
 
     @Test
     void returnsEmptyCursorWhenNoMoreDevicesExist() {
-        registerDevice("Last cursor device");
+        Response registration = registerDevice("Last cursor device");
 
         Response response = given()
+                .header("Authorization", bearerToken(registration))
                 .queryParam("size", 100)
                 .when()
                 .get("/api/v1/devices");
@@ -211,9 +228,10 @@ class DeviceResourceTest {
 
     @Test
     void exposesOnlyDeviceSummaryFieldsInList() {
-        registerDevice("Listed device");
+        Response registration = registerDevice("Listed device");
 
         Map<String, Object> item = given()
+                .header("Authorization", bearerToken(registration))
                 .queryParam("size", 1)
                 .when()
                 .get("/api/v1/devices")
@@ -228,7 +246,12 @@ class DeviceResourceTest {
 
     @Test
     void rejectsMalformedCursor() {
+        String deviceToken = registerDevice("Malformed cursor lookup")
+                .jsonPath()
+                .getString("deviceToken");
+
         given()
+                .header("Authorization", "Bearer " + deviceToken)
                 .queryParam("cursor", "not-a-valid-cursor")
                 .when()
                 .get("/api/v1/devices")
@@ -238,7 +261,12 @@ class DeviceResourceTest {
 
     @Test
     void rejectsPageSizeAboveOneHundred() {
+        String deviceToken = registerDevice("Oversized page lookup")
+                .jsonPath()
+                .getString("deviceToken");
+
         given()
+                .header("Authorization", "Bearer " + deviceToken)
                 .queryParam("size", 101)
                 .when()
                 .get("/api/v1/devices")
@@ -256,5 +284,9 @@ class DeviceResourceTest {
                 .statusCode(201)
                 .extract()
                 .response();
+    }
+
+    private String bearerToken(Response registration) {
+        return "Bearer " + registration.jsonPath().getString("deviceToken");
     }
 }

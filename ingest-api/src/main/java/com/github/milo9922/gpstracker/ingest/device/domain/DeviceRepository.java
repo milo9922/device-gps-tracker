@@ -9,6 +9,8 @@ public interface DeviceRepository {
 
     Optional<Device> findByDeviceId(UUID deviceId);
 
+    Optional<Device> findByTokenHash(String tokenHash);
+
     List<Device> findFirst(int limit);
 
     List<Device> findAfter(DeviceCursor cursor, int limit);

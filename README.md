@@ -16,6 +16,12 @@ The ingest API listens on port 8080 and the writer service listens on port 8081.
 
 Run tests with `./gradlew test` and build all projects with `./gradlew build`.
 
+## Authentication details
+
+Device receives a **one-time bearer token** when it registers. 
+The token is a random 32-byte value encoded as a 43-character URL-safe string. 
+The API returns the raw token once. It stores only its SHA-256 hash in `devices.token_hash`.
+
 ## Device registration
 
 Endpoint: `POST /api/v1/devices`

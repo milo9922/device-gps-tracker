@@ -13,9 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class RegisterDeviceUseCaseTest {
     @Test
@@ -29,11 +27,11 @@ class RegisterDeviceUseCaseTest {
         RegisteredDevice registeredDevice = useCase.register("Pixel 8", DevicePlatform.ANDROID);
 
         Device savedDevice = repository.savedDevice;
-        assertEquals("Pixel 8", savedDevice.name());
-        assertEquals(DevicePlatform.ANDROID, savedDevice.platform());
-        assertEquals(registeredAt, savedDevice.registeredAt());
-        assertNotEquals(savedDevice.tokenHash(), registeredDevice.rawToken());
-        assertSame(savedDevice, registeredDevice.device());
+        assertThat(savedDevice.name()).isEqualTo("Pixel 8");
+        assertThat(savedDevice.platform()).isEqualTo(DevicePlatform.ANDROID);
+        assertThat(savedDevice.registeredAt()).isEqualTo(registeredAt);
+        assertThat(registeredDevice.rawToken()).isNotEqualTo(savedDevice.tokenHash());
+        assertThat(registeredDevice.device()).isSameAs(savedDevice);
     }
 
     private static class InMemoryDeviceRepository implements DeviceRepository {
@@ -49,6 +47,11 @@ class RegisterDeviceUseCaseTest {
         public Optional<Device> findByDeviceId(UUID deviceId) {
             return Optional.ofNullable(savedDevice)
                     .filter(device -> device.id().equals(deviceId));
+        }
+
+        @Override
+        public Optional<Device> findByTokenHash(String tokenHash) {
+            return Optional.empty();
         }
 
         @Override

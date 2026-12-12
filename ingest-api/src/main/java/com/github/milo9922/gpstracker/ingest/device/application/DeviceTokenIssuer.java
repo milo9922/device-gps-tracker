@@ -1,38 +1,38 @@
 package com.github.milo9922.gpstracker.ingest.device.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
-import java.util.HexFormat;
 
 @ApplicationScoped
 public class DeviceTokenIssuer {
     private final SecureRandom secureRandom;
+    private final DeviceTokenHasher deviceTokenHasher;
 
     public DeviceTokenIssuer() {
-        this(new SecureRandom());
+        this(new SecureRandom(), new DeviceTokenHasher());
     }
 
     public DeviceTokenIssuer(SecureRandom secureRandom) {
+        this(secureRandom, new DeviceTokenHasher());
+    }
+
+    @Inject
+    public DeviceTokenIssuer(DeviceTokenHasher deviceTokenHasher) {
+        this(new SecureRandom(), deviceTokenHasher);
+    }
+
+    private DeviceTokenIssuer(SecureRandom secureRandom, DeviceTokenHasher deviceTokenHasher) {
         this.secureRandom = secureRandom;
+        this.deviceTokenHasher = deviceTokenHasher;
     }
 
     public IssuedDeviceToken issue() {
         byte[] randomBytes = new byte[32];
         secureRandom.nextBytes(randomBytes);
         String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
-
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256")
-                    .digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            String tokenHash = HexFormat.of().formatHex(hash);
-            return new IssuedDeviceToken(rawToken, tokenHash);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is unavailable", exception);
-        }
+        return new IssuedDeviceToken(rawToken, deviceTokenHasher.hash(rawToken));
     }
 }
