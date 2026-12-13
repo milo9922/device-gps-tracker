@@ -10,5 +10,3 @@ pluginManagement {
     }
 }
 rootProject.name = "device-gps-tracker"
-
-include("contracts", "ingest-api", "writer-service")
